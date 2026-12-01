@@ -133,3 +133,14 @@ data class UpdateInfo(
     val downloadUrl: String?,
     val available: Boolean,
 )
+
+data class FolderInfo(
+    val file: File,
+    val files: Int,
+    val folders: Int,
+    val archives: Int,
+    val totalSize: Long,
+    val modified: Long,
+    val platform: Platform?,
+    val emulator: String?,
+)

@@ -385,6 +385,18 @@ object Storage {
 
     private fun ByteArray.hex() = joinToString("") { "%02x".format(it) }
 
+    fun folderInfo(dir: File, emulatorFor: (Platform) -> String?): FolderInfo {
+        var files = 0; var folders = 0; var archives = 0; var size = 0L
+        dir.walkTopDown().drop(1).forEach { f ->
+            if (f.isDirectory) folders++ else {
+                files++; size += f.length()
+                if (f.extension.lowercase() in archiveExt) archives++
+            }
+        }
+        val platform = Platform.fromFolderName(dir.name)
+        return FolderInfo(dir, files, folders, archives, size, dir.lastModified(), platform, platform?.let(emulatorFor))
+    }
+
     // ---------------- Análisis de espacio ----------------
 
     fun analyzeUsage(volume: StorageVolume): StorageBreakdown {

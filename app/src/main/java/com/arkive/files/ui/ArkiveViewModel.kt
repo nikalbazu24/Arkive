@@ -21,6 +21,7 @@ import com.arkive.files.core.FileCategory
 import com.arkive.files.core.FileEntry
 import com.arkive.files.core.FileKind
 import com.arkive.files.core.FileProperties
+import com.arkive.files.core.FolderInfo
 import com.arkive.files.core.InstalledConsole
 import com.arkive.files.core.Prefs
 import com.arkive.files.core.SortBy
@@ -42,6 +43,20 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 enum class Tab { HOME, FILES, TOOLS }
+enum class Side { LEFT, RIGHT }
+
+data class PaneState(
+    val dir: File,
+    val title: String = "",
+    val entries: List<FileEntry> = emptyList(),
+    val selected: Set<String> = emptySet(),
+    val loading: Boolean = true,
+)
+
+data class DualState(val left: PaneState, val right: PaneState, val mode: ClipMode = ClipMode.MOVE) {
+    fun pane(side: Side) = if (side == Side.LEFT) left else right
+}
+
 enum class InputKind { NEW_FOLDER, RENAME, COMPRESS_NAME }
 
 sealed interface Dialog {
@@ -64,6 +79,7 @@ sealed interface Dialog {
     data class ConfirmDelete(val files: List<File>) : Dialog
     data class Password(val archive: File, val target: File) : Dialog
     data class Crash(val report: File) : Dialog
+    data class FolderActions(val entry: FileEntry, val info: FolderInfo? = null) : Dialog
 }
 
 data class UiState(
@@ -108,6 +124,8 @@ data class UiState(
     val updateProgress: Float = 0f,
     val updateError: String? = null,
     val pendingReports: Int = 0,
+    val pinned: List<File> = emptyList(),
+    val dual: DualState? = null,
 ) {
     val activeTask: TransferTask? get() = extractionTask ?: jobTask
     val visibleEntries: List<FileEntry>
@@ -121,6 +139,7 @@ class ArkiveViewModel(app: Application) : AndroidViewModel(app) {
         UiState(
             accentIndex = prefs.accentIndex, backgroundIndex = prefs.backgroundIndex, uiScaleIndex = prefs.uiScaleIndex, showHidden = prefs.showHidden,
             keepScreenOn = prefs.keepScreenOn, sortBy = prefs.sortBy, ascending = prefs.ascending, viewMode = prefs.viewMode,
+            pinned = prefs.pinned.map(::File).sortedBy { it.name.lowercase() },
         )
     )
     val state = _state.asStateFlow()
@@ -245,6 +264,7 @@ class ArkiveViewModel(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         when {
             s.dialog != null -> { closeDialog(); return true }
+            s.dual != null -> { closeDual(); return true }
             s.drawerOpen -> { closeDrawer(); return true }
             s.selecting -> { clearSelection(); return true }
             s.searchVisible -> { _state.update { it.copy(searchVisible = false, searchQuery = "") }; return true }
@@ -290,7 +310,138 @@ class ArkiveViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun onEntryLongClick(e: FileEntry) = _state.update { it.copy(selecting = true, selected = it.selected + e.path) }
+    fun onEntryLongClick(e: FileEntry) {
+        if (e.isDirectory && !_state.value.selecting) openFolderActions(e)
+        else _state.update { it.copy(selecting = true, selected = it.selected + e.path) }
+    }
+
+    fun openFolderActions(e: FileEntry) {
+        showDialog(Dialog.FolderActions(e))
+        viewModelScope.launch {
+            val consoles = _state.value.consoles
+            val info = withContext(Dispatchers.IO) {
+                runCatching { Storage.folderInfo(e.file) { p -> consoles.firstOrNull { it.platform == p }?.emulatorName } }.getOrNull()
+            }
+            _state.update { st -> if ((st.dialog as? Dialog.FolderActions)?.entry == e) st.copy(dialog = Dialog.FolderActions(e, info)) else st }
+        }
+    }
+
+    fun togglePin(dir: File) {
+        val set = prefs.pinned.toMutableSet()
+        val pinned = if (dir.absolutePath in set) { set.remove(dir.absolutePath); false } else { set.add(dir.absolutePath); true }
+        prefs.pinned = set
+        _state.update { it.copy(pinned = set.map(::File).sortedBy { f -> f.name.lowercase() }) }
+        toast(if (pinned) "${dir.name} fijada en Inicio" else "${dir.name} quitada de Inicio")
+    }
+
+    fun isPinned(dir: File) = dir.absolutePath in prefs.pinned
+
+    /** Extrae cada comprimido de la carpeta dentro de ella misma, uno tras otro. */
+    fun extractAllIn(dir: File) {
+        closeDialog()
+        val archives = dir.listFiles()?.filter { Storage.isArchive(it) }?.sortedBy { it.name } ?: emptyList()
+        if (archives.isEmpty()) { toast("No hay comprimidos en ${dir.name}"); return }
+        runJob("Extrayendo ${archives.size} comprimido(s) en ${dir.name}") { report ->
+            var ok = 0
+            archives.forEachIndexed { i, a ->
+                if (jobCancelled) throw InterruptedException()
+                runCatching {
+                    ArchiveEngine.extract(a, dir, null, { jobCancelled }) { p ->
+                        report((i + p.fraction) / archives.size, "${a.name} · ${p.currentFile}", "${i + 1} de ${archives.size}", "${Storage.formatBytes(p.bytesPerSec)}/s")
+                    }
+                }.onSuccess { ok++ }.onFailure { if (it is InterruptedException) throw it }
+            }
+            "$ok de ${archives.size} comprimido(s) extraídos en ${dir.name}"
+        }
+    }
+
+    // ---------------- Pantalla doble ----------------
+
+    private fun defaultDestination(from: File): File {
+        prefs.lastDualDir?.let { File(it) }?.takeIf { it.isDirectory && it.absolutePath != from.absolutePath }?.let { return it }
+        val vols = _state.value.volumes
+        val vol = vols.firstOrNull { from.absolutePath.startsWith(it.root.absolutePath) }
+        val roms = vol?.let { EmuTools.romsRoot(it.root) }?.takeIf { it.isDirectory && it.absolutePath != from.absolutePath }
+        return roms ?: vols.firstOrNull { it != vol }?.root ?: vol?.root ?: Storage.internalRoot
+    }
+
+    fun openDual(leftDir: File, preselect: List<File> = emptyList(), mode: ClipMode = ClipMode.MOVE, rightDir: File? = null) {
+        closeDialog()
+        val right = rightDir ?: defaultDestination(leftDir)
+        _state.update {
+            it.copy(
+                dual = DualState(PaneState(leftDir, titleFor(leftDir), selected = preselect.map { f -> f.absolutePath }.toSet()), PaneState(right, titleFor(right)), mode),
+                drawerOpen = false, selecting = false, selected = emptySet(), clipboard = null,
+            )
+        }
+        loadPane(Side.LEFT, leftDir, keepSelection = true)
+        loadPane(Side.RIGHT, right)
+    }
+
+    private fun updatePane(side: Side, f: (PaneState) -> PaneState) = _state.update { st ->
+        val d = st.dual ?: return@update st
+        st.copy(dual = if (side == Side.LEFT) d.copy(left = f(d.left)) else d.copy(right = f(d.right)))
+    }
+
+    private fun loadPane(side: Side, dir: File, keepSelection: Boolean = false) {
+        updatePane(side) { it.copy(dir = dir, title = titleFor(dir), loading = true, selected = if (keepSelection) it.selected else emptySet()) }
+        viewModelScope.launch {
+            val s = _state.value
+            val list = withContext(Dispatchers.IO) { Storage.listDirectory(dir, s.showHidden, s.sortBy, s.ascending) }
+            updatePane(side) { if (it.dir == dir) it.copy(entries = list, loading = false) else it }
+        }
+    }
+
+    fun dualOpen(side: Side, e: FileEntry) {
+        if (e.isDirectory) loadPane(side, e.file) else dualToggle(side, e)
+    }
+
+    fun dualUp(side: Side) {
+        val p = _state.value.dual?.pane(side) ?: return
+        val isRoot = _state.value.volumes.any { it.root.absolutePath == p.dir.absolutePath }
+        val parent = p.dir.parentFile
+        if (!isRoot && parent != null && parent.canRead()) loadPane(side, parent)
+    }
+
+    fun dualToggle(side: Side, e: FileEntry) = updatePane(side) {
+        it.copy(selected = if (e.path in it.selected) it.selected - e.path else it.selected + e.path)
+    }
+
+    fun dualSetMode(mode: ClipMode) = _state.update { st -> st.copy(dual = st.dual?.copy(mode = mode)) }
+
+    /** Pasa archivos de un panel al otro. Si [files] es null usa la selección de ese panel. */
+    fun dualTransfer(from: Side, mode: ClipMode, files: List<File>? = null) {
+        val d = _state.value.dual ?: return
+        val src = d.pane(from)
+        val dst = d.pane(if (from == Side.LEFT) Side.RIGHT else Side.LEFT)
+        val items = files ?: src.selected.map(::File)
+        if (items.isEmpty()) { toast("Selecciona algo primero"); return }
+        if (items.any { it.parentFile?.absolutePath == dst.dir.absolutePath }) { toast("Ya está en esa carpeta"); return }
+        prefs.lastDualDir = dst.dir.absolutePath
+        updatePane(from) { it.copy(selected = emptySet()) }
+        val verb = if (mode == ClipMode.COPY) "Copiando" else "Moviendo"
+        runJob("$verb ${items.size} elemento(s) a ${dst.dir.name}") { report ->
+            val total = Storage.totalSize(items).coerceAtLeast(1)
+            val started = System.currentTimeMillis()
+            val cb: (Long, String) -> Unit = { done, name ->
+                val secs = ((System.currentTimeMillis() - started) / 1000.0).coerceAtLeast(0.2)
+                report(done.toFloat() / total, name, "${Storage.formatBytes(done)} de ${Storage.formatBytes(total)}", "${Storage.formatBytes((done / secs).toLong())}/s")
+            }
+            if (mode == ClipMode.COPY) Storage.copy(items, dst.dir, { jobCancelled }, cb) else Storage.move(items, dst.dir, { jobCancelled }, cb)
+            "${items.size} elemento(s) ${if (mode == ClipMode.COPY) "copiados" else "movidos"} a ${dst.dir.name}"
+        }
+    }
+
+    private fun reloadDual() {
+        val d = _state.value.dual ?: return
+        loadPane(Side.LEFT, d.left.dir)
+        loadPane(Side.RIGHT, d.right.dir)
+    }
+
+    fun closeDual() {
+        _state.update { it.copy(dual = null) }
+        reloadCurrent()
+    }
 
     fun toggleSelect(e: FileEntry) = _state.update {
         val sel = if (e.path in it.selected) it.selected - e.path else it.selected + e.path
@@ -307,6 +458,8 @@ class ArkiveViewModel(app: Application) : AndroidViewModel(app) {
     fun moveSelected() = setClipboard(selectedFiles(), ClipMode.MOVE)
     fun setClipboard(files: List<File>, mode: ClipMode) {
         if (files.isEmpty()) return
+        val from = files.first().parentFile
+        if (from != null) { openDual(from, files, mode); return }
         _state.update { it.copy(clipboard = Clipboard(files, mode), selected = emptySet(), selecting = false, dialog = null) }
         toast("${files.size} elemento(s) listos para ${if (mode == ClipMode.COPY) "copiar" else "mover"}. Ve al destino y toca Pegar aquí.")
     }
@@ -352,7 +505,7 @@ class ArkiveViewModel(app: Application) : AndroidViewModel(app) {
                 toast("Error: ${e.message ?: e.javaClass.simpleName}")
             } finally {
                 _state.update { it.copy(jobTask = null) }
-                reloadCurrent()
+                if (_state.value.dual != null) reloadDual() else reloadCurrent()
             }
         }
     }

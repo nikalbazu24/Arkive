@@ -144,6 +144,7 @@ private fun DialogContent(d: Dialog, state: UiState, vm: ArkiveViewModel) {
         is Dialog.ConfirmDelete -> DeleteDialog(d, vm)
         is Dialog.Password -> PasswordDialog(d, vm)
         is Dialog.Crash -> CrashDialog(d, vm)
+        is Dialog.FolderActions -> FolderActionsDialog(d, vm)
     }
 }
 
@@ -269,6 +270,57 @@ private fun ArchiveContentDialog(d: Dialog.ArchiveContent, vm: ArkiveViewModel) 
         }
         PrimaryButton(if (a.platform != null) "Extraer en ROMs/${a.platform.folder}" else "Extraer aquí",
             { if (a.platform != null) vm.extract(a.file, a.suggestedDir) else vm.extractHere(a.file) }, Modifier.fillMaxWidth())
+    }
+}
+
+// ---------------- Opciones de carpeta ----------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FolderActionsDialog(d: Dialog.FolderActions, vm: ArkiveViewModel) {
+    val c = LocalArk.current
+    val e = d.entry
+    val i = d.info
+    val (icon, tint) = kindIcon(e)
+    val subtitle = buildList {
+        add("Carpeta")
+        (i?.platform ?: e.platform)?.let { add(it.display) }
+        add("${e.childCount} elementos")
+        if (i != null) add(Storage.formatBytes(i.totalSize))
+    }.joinToString(" · ")
+    Window(e.name, vm::closeDialog, width = 680.dp, subtitle = subtitle, leading = { Icon(icon, null, Modifier.size(36.dp), tint = tint) }) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x40000000)).padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            PropRow("Ubicación", e.file.parent ?: "")
+            if (i == null) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(16.dp), color = c.accent, strokeWidth = 2.dp)
+                    Text("Midiendo contenido…", color = c.muted, fontSize = 14.sp)
+                }
+            } else {
+                PropRow("Contenido", "${i.files} archivo(s) y ${i.folders} carpeta(s)" + if (i.archives > 0) " · ${i.archives} comprimido(s)" else "")
+                PropRow("Tamaño total", Storage.formatBytes(i.totalSize))
+                PropRow("Modificada", fullDate.format(Date(i.modified)))
+                i.platform?.let { PropRow("Consola", it.display + (i.emulator?.let { em -> " · $em" } ?: " · sin emulador detectado")) }
+            }
+        }
+        PrimaryButton("Abrir carpeta", { vm.closeDialog(); vm.openDirectory(e.file) }, Modifier.fillMaxWidth())
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SoftButton("Pantalla doble", { vm.openDual(e.file) }, Modifier.weight(1f))
+            if ((i?.archives ?: 0) > 0) SoftButton("Extraer todo aquí", { vm.extractAllIn(e.file) }, Modifier.weight(1f))
+            SoftButton("Comprimir", { vm.showDialog(Dialog.Compress(listOf(e.file))) }, Modifier.weight(1f))
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            SmallAction("Copiar", { vm.setClipboard(listOf(e.file), com.arkive.files.core.ClipMode.COPY) })
+            SmallAction("Mover", { vm.setClipboard(listOf(e.file), com.arkive.files.core.ClipMode.MOVE) })
+            SmallAction("Renombrar", { vm.requestRename(e.file) })
+            SmallAction(if (vm.isPinned(e.file)) "Quitar de Inicio" else "Fijar en Inicio", { vm.togglePin(e.file); vm.closeDialog() })
+            SmallAction("Propiedades", { vm.openProperties(e.file) })
+            SmallAction("Papelera", { vm.requestDelete(listOf(e.file)) }, c.danger)
+        }
     }
 }
 

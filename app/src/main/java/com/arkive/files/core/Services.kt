@@ -46,6 +46,12 @@ class Prefs(context: Context) {
     var viewMode: ViewMode
         get() = runCatching { ViewMode.valueOf(sp.getString("view", "LIST")!!) }.getOrDefault(ViewMode.LIST)
         set(v) = sp.edit().putString("view", v.name).apply()
+    var pinned: Set<String>
+        get() = sp.getStringSet("pinned", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("pinned", v).apply()
+    var lastDualDir: String?
+        get() = sp.getString("last_dual", null)
+        set(v) = sp.edit().putString("last_dual", v).apply()
     var knownSdIds: Set<String>
         get() = sp.getStringSet("known_sd", emptySet()) ?: emptySet()
         set(v) = sp.edit().putStringSet("known_sd", v).apply()

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -57,21 +58,24 @@ import com.arkive.files.ui.theme.LocalArk
 @Composable
 fun HomeScreen(state: UiState, vm: ArkiveViewModel) {
     val c = LocalArk.current
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val compact = maxWidth < 640.dp
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 30.dp, vertical = 26.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = if (compact) 16.dp else 30.dp, vertical = if (compact) 14.dp else 26.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 14.dp else 22.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            ArkLogo(56.dp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 16.dp)) {
+            if (!compact) ArkLogo(56.dp)
             Column {
-                Text("Arkive", style = MaterialTheme.typography.headlineLarge, color = c.text)
-                Text("ARCHIVOS · COMPRIMIDOS · CONSOLAS", style = MaterialTheme.typography.labelSmall, color = c.muted)
+                Text("Arkive", style = if (compact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineLarge, color = c.text)
+                if (!compact) Text("ARCHIVOS · COMPRIMIDOS · CONSOLAS", style = MaterialTheme.typography.labelSmall, color = c.muted)
             }
             Surface(
                 onClick = { vm.setTab(com.arkive.files.ui.Tab.FILES); vm.setSearchVisible(true) },
                 shape = RoundedCornerShape(14.dp), color = c.card, contentColor = c.muted,
                 border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
-                modifier = Modifier.padding(start = 16.dp).weight(1f).height(52.dp),
+                modifier = Modifier.padding(start = if (compact) 4.dp else 16.dp).weight(1f).height(if (compact) 42.dp else 52.dp),
             ) {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Rounded.Search, null, Modifier.size(20.dp))
@@ -84,7 +88,7 @@ fun HomeScreen(state: UiState, vm: ArkiveViewModel) {
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionTitle("Almacenamiento")
-            AdaptiveGrid(state.volumes, minWidth = 330.dp, spacing = 16.dp) { v -> VolumeCard(v, { vm.openVolume(v) }, { vm.openAnalyzer(v) }) }
+            AdaptiveGrid(state.volumes, minWidth = if (compact) 220.dp else 330.dp, spacing = if (compact) 10.dp else 16.dp) { v -> VolumeCard(v, compact, { vm.openVolume(v) }, { vm.openAnalyzer(v) }) }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -98,19 +102,24 @@ fun HomeScreen(state: UiState, vm: ArkiveViewModel) {
                 Triple(FileCategory.DOCUMENTS.label, Icons.Rounded.Description, Color(FileCategory.DOCUMENTS.color) to { vm.openCategory(FileCategory.DOCUMENTS) }),
                 Triple(FileCategory.AUDIO.label, Icons.Rounded.MusicNote, Color(FileCategory.AUDIO.color) to { vm.openCategory(FileCategory.AUDIO) }),
             )
-            AdaptiveGrid(tiles, minWidth = 140.dp, spacing = 12.dp) { (label, icon, pair) ->
+            val pinnedTiles = state.pinned.map { f ->
+                val p = com.arkive.files.core.Platform.fromFolderName(f.name)
+                Triple(f.name, Icons.Rounded.Folder, (p?.let { Color(it.color) } ?: Color(0xFFC9D2DE)) to { vm.openDirectory(f) })
+            }
+            AdaptiveGrid(tiles + pinnedTiles, minWidth = if (compact) 104.dp else 140.dp, spacing = if (compact) 8.dp else 12.dp) { (label, icon, pair) ->
                 Surface(
                     onClick = pair.second, shape = RoundedCornerShape(16.dp), color = c.card, contentColor = c.text,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, c.border), modifier = Modifier.fillMaxWidth().height(108.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, c.border), modifier = Modifier.fillMaxWidth().height(if (compact) 82.dp else 108.dp),
                 ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                        TintedIcon(icon, pair.first)
+                    Column(Modifier.padding(if (compact) 10.dp else 16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+                        TintedIcon(icon, pair.first, box = if (compact) 32.dp else 44.dp, iconSize = if (compact) 19.dp else 24.dp)
                         Text(label, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
         Spacer(Modifier.height(40.dp))
+    }
     }
 }
 
@@ -131,23 +140,26 @@ fun <T> AdaptiveGrid(items: List<T>, minWidth: androidx.compose.ui.unit.Dp, spac
 }
 
 @Composable
-private fun VolumeCard(v: StorageVolume, onOpen: () -> Unit, onAnalyze: () -> Unit) {
+private fun VolumeCard(v: StorageVolume, compact: Boolean, onOpen: () -> Unit, onAnalyze: () -> Unit) {
     val c = LocalArk.current
-    ArkCard(padding = androidx.compose.foundation.layout.PaddingValues(20.dp)) {
+    ArkCard(padding = androidx.compose.foundation.layout.PaddingValues(if (compact) 12.dp else 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(if (v.removable) Icons.Rounded.SdCard else Icons.Rounded.PhoneAndroid, null, Modifier.size(28.dp), tint = c.text)
+            if (!compact) Icon(if (v.removable) Icons.Rounded.SdCard else Icons.Rounded.PhoneAndroid, null, Modifier.size(28.dp), tint = c.text)
             Column(Modifier.weight(1f)) {
                 Text(v.label, fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
                 Text("${Storage.formatBytes(v.used)} de ${Storage.formatBytes(v.total)} usados · ${Storage.formatBytes(v.free)} libres", color = c.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text("${(v.fraction * 100).toInt()} %", style = MaterialTheme.typography.titleLarge)
         }
-        Spacer(Modifier.height(14.dp))
-        ArkProgress(v.fraction)
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
+        ArkProgress(v.fraction, height = if (compact) 6.dp else 8.dp)
+        Spacer(Modifier.height(if (compact) 8.dp else 14.dp))
+        if (!compact) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SoftButton("Abrir", onOpen, Modifier.weight(1f))
             SoftButton("Analizar espacio", onAnalyze, Modifier.weight(1f), outlined = true)
+        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SoftButton("Abrir", onOpen, Modifier.weight(1f))
+            SoftButton("Analizar", onAnalyze, Modifier.weight(1f), outlined = true)
         }
     }
 }

@@ -76,7 +76,10 @@ fun ArkiveApp(vm: ArkiveViewModel, state: UiState, onRequestPermission: () -> Un
         ArkBackground()
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
             val compact = maxWidth < 700.dp
-            Row(Modifier.fillMaxSize()) {
+            if (state.dual != null) {
+                com.arkive.files.ui.screens.DualPaneScreen(state, vm)
+                Snackbar(state.snackbar, vm::consumeSnackbar, Modifier.align(Alignment.BottomCenter))
+            } else Row(Modifier.fillMaxSize()) {
                 NavRail(state, vm, compact)
                 AnimatedVisibility(
                     visible = state.drawerOpen,
@@ -106,7 +109,7 @@ fun ArkiveApp(vm: ArkiveViewModel, state: UiState, onRequestPermission: () -> Un
 @Composable
 private fun NavRail(state: UiState, vm: ArkiveViewModel, compact: Boolean) {
     val c = LocalArk.current
-    val railWidth = if (compact) 92.dp else 120.dp
+    val railWidth = if (compact) 78.dp else 120.dp
     Column(
         Modifier.width(railWidth).fillMaxHeight().background(c.rail.copy(alpha = 0.94f)).padding(vertical = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -115,14 +118,14 @@ private fun NavRail(state: UiState, vm: ArkiveViewModel, compact: Boolean) {
         Surface(
             onClick = vm::toggleDrawer, shape = RoundedCornerShape(14.dp),
             color = if (state.drawerOpen) c.accent.copy(alpha = 0.18f) else Color(0x1FFFFFFF),
-            contentColor = if (state.drawerOpen) c.accentText else c.text, modifier = Modifier.size(52.dp),
+            contentColor = if (state.drawerOpen) c.accentText else c.text, modifier = Modifier.size(if (compact) 46.dp else 52.dp),
         ) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Menu, "Menú de consolas", Modifier.size(25.dp)) }
         }
         Spacer(Modifier.height(4.dp))
         RailItem(Icons.Rounded.Home, "Inicio", state.tab == Tab.HOME, compact) { vm.setTab(Tab.HOME) }
         RailItem(Icons.Rounded.Folder, "Archivos", state.tab == Tab.FILES, compact) { vm.setTab(Tab.FILES) }
-        RailItem(Icons.Rounded.GridView, "Herramientas", state.tab == Tab.TOOLS, compact) { vm.setTab(Tab.TOOLS) }
+        RailItem(Icons.Rounded.GridView, if (compact) "Herram." else "Herramientas", state.tab == Tab.TOOLS, compact) { vm.setTab(Tab.TOOLS) }
     }
 }
 
@@ -134,11 +137,11 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean, compac
         color = if (selected) c.accent.copy(alpha = 0.18f) else Color.Transparent,
         contentColor = if (selected) c.accentText else Color(0xFFD2DAE6),
         border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, c.accent.copy(alpha = 0.45f)) else null,
-        modifier = Modifier.width(if (compact) 80.dp else 104.dp).height(68.dp),
+        modifier = Modifier.width(if (compact) 64.dp else 104.dp).height(if (compact) 58.dp else 68.dp),
     ) {
         Column(Modifier.padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Icon(icon, null, Modifier.size(24.dp))
-            Spacer(Modifier.height(6.dp))
+            Icon(icon, null, Modifier.size(if (compact) 21.dp else 24.dp))
+            Spacer(Modifier.height(if (compact) 3.dp else 6.dp))
             Text(label, fontSize = if (compact) 11.sp else 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip)
         }
     }
