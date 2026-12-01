@@ -90,7 +90,7 @@ fun HomeScreen(state: UiState, vm: ArkiveViewModel) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionTitle("Accesos rápidos")
             val tiles = listOf<Triple<String, ImageVector, Pair<Color, () -> Unit>>>(
-                Triple("Descargas", Icons.Rounded.Download, c.accent to { vm.openDownloads() }),
+                Triple("Descargas", Icons.Rounded.Download, c.accentText to { vm.openDownloads() }),
                 Triple(FileCategory.IMAGES.label, Icons.Rounded.Image, Color(FileCategory.IMAGES.color) to { vm.openCategory(FileCategory.IMAGES) }),
                 Triple(FileCategory.VIDEOS.label, Icons.Rounded.Videocam, Color(FileCategory.VIDEOS.color) to { vm.openCategory(FileCategory.VIDEOS) }),
                 Triple(FileCategory.APKS.label, Icons.Rounded.Android, Color(FileCategory.APKS.color) to { vm.openCategory(FileCategory.APKS) }),
@@ -157,7 +157,7 @@ fun TaskCard(t: TransferTask, onCancel: () -> Unit) {
     val c = LocalArk.current
     ArkCard(padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(Icons.Rounded.Archive, null, tint = c.accent)
+            Icon(Icons.Rounded.Archive, null, tint = c.accentText)
             Column(Modifier.weight(1f)) {
                 Text(t.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val sub = listOf(t.currentFile, t.itemCounter, t.bytesSummary).filter { it.isNotBlank() }.joinToString(" · ")

@@ -180,9 +180,9 @@ fun FilesScreen(state: UiState, vm: ArkiveViewModel) {
                         .border(1.dp, c.accent.copy(alpha = 0.4f), RoundedCornerShape(14.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Icon(if (clip.mode == ClipMode.COPY) Icons.Rounded.ContentCopy else Icons.AutoMirrored.Rounded.ArrowForward, null, tint = c.accent)
+                    Icon(if (clip.mode == ClipMode.COPY) Icons.Rounded.ContentCopy else Icons.AutoMirrored.Rounded.ArrowForward, null, tint = c.accentText)
                     Text("${clip.files.size} elemento(s) para ${if (clip.mode == ClipMode.COPY) "copiar" else "mover"}", Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    if (state.currentDir != null) SoftButton("Pegar aquí", vm::pasteHere, icon = Icons.Rounded.ContentPaste, tint = c.accent)
+                    if (state.currentDir != null) SoftButton("Pegar aquí", vm::pasteHere, icon = Icons.Rounded.ContentPaste, tint = c.accentText)
                     SoftButton("Cancelar", vm::cancelClipboard, outlined = true)
                 }
             }

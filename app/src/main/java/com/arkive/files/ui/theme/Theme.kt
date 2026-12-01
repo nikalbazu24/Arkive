@@ -54,8 +54,34 @@ data class ArkColors(
     val muted: Color = Color(0xFFAEB9CB),
     val faint: Color = Color(0xFF7F8DA6),
     val danger: Color = Color(0xFFFF9C8A),
+    /** Texto o ícono que va SOBRE el color de acento (blanco o casi negro según cuál se lea mejor). */
     val onAccent: Color = Color(0xFF0A0F1A),
+    /** El acento ajustado para usarlo como color de texto o ícono sobre fondos oscuros. */
+    val accentText: Color = accent,
 )
+
+private fun lum(c: Color): Double {
+    fun ch(v: Float): Double { val x = v.toDouble(); return if (x <= 0.03928) x / 12.92 else Math.pow((x + 0.055) / 1.055, 2.4) }
+    return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
+}
+
+/** Relación de contraste WCAG entre dos colores (1 a 21). */
+fun contrast(a: Color, b: Color): Double {
+    val l1 = lum(a); val l2 = lum(b)
+    return (maxOf(l1, l2) + 0.05) / (minOf(l1, l2) + 0.05)
+}
+
+private val Ink = Color(0xFF0A0F1A)
+
+fun readableOn(bg: Color): Color = if (contrast(Color.White, bg) >= contrast(Ink, bg)) Color.White else Ink
+
+/** Aclara el acento hasta que se lea bien (contraste 4.5) sobre el fondo dado. */
+private fun readableAccent(accent: Color, bg: Color): Color {
+    var t = 0f
+    var c = accent
+    while (contrast(c, bg) < 4.5 && t < 0.9f) { t += 0.05f; c = lerp(accent, Color.White, t) }
+    return c
+}
 
 fun arkColors(accentIndex: Int, backgroundIndex: Int): ArkColors {
     val a = Accents.getOrElse(accentIndex) { Accents[0] }.color
@@ -67,6 +93,9 @@ fun arkColors(accentIndex: Int, backgroundIndex: Int): ArkColors {
         rail = lerp(b.rail, a, 0.05f),
         panel = lerp(b.panel, a, 0.09f),
         subtle = Color(0x1AFFFFFF),
+        faint = Color(0xFF8E9AB0),
+        onAccent = readableOn(a),
+        accentText = readableAccent(a, lerp(b.panel, a, 0.18f)),
     )
 }
 
@@ -99,3 +128,12 @@ fun ArkiveTheme(accentIndex: Int, backgroundIndex: Int, content: @Composable () 
         MaterialTheme(colorScheme = scheme, typography = ArkTypography, content = content)
     }
 }
+
+/** Tamaños de interfaz, relativos al tamaño automático según la pantalla. "Normal" es el automático. */
+val UiScales = listOf("Muy chico" to 0.8f, "Chico" to 0.9f, "Normal" to 1f, "Grande" to 1.12f, "Muy grande" to 1.25f)
+const val DefaultUiScale = 2
+
+/** Escala automática: la interfaz se diseñó para pantallas de unos 600 dp de alto (consolas como la Thor). */
+fun autoUiScale(smallestDp: Int): Float = (smallestDp / 600f).coerceIn(0.72f, 1.1f)
+
+fun uiScaleFor(index: Int, smallestDp: Int): Float = autoUiScale(smallestDp) * UiScales.getOrElse(index) { UiScales[DefaultUiScale] }.second

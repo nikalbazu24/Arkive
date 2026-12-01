@@ -65,6 +65,7 @@ import com.arkive.files.ui.components.ListRow
 import com.arkive.files.ui.theme.Accents
 import com.arkive.files.ui.theme.Backgrounds
 import com.arkive.files.ui.theme.LocalArk
+import com.arkive.files.ui.theme.UiScales
 
 @Composable
 fun ToolsScreen(state: UiState, vm: ArkiveViewModel) {
@@ -148,6 +149,17 @@ private fun SettingsPanel(state: UiState, vm: ArkiveViewModel) {
                 }
             }
         }
+        Text("Tamaño de la interfaz", color = c.muted, fontSize = 14.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            UiScales.forEachIndexed { i, (label, _) ->
+                val selected = i == state.uiScaleIndex
+                Surface(
+                    onClick = { vm.setUiScale(i) }, shape = RoundedCornerShape(10.dp),
+                    color = if (selected) c.accent else Color.Transparent, contentColor = if (selected) c.onAccent else c.text,
+                    border = if (selected) null else BorderStroke(1.dp, Color(0x2EFFFFFF)),
+                ) { Text(label, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), fontWeight = FontWeight.Medium, fontSize = 14.sp) }
+            }
+        }
         ToggleRow("Mostrar archivos ocultos", state.showHidden, vm::setShowHidden)
         ToggleRow("Pantalla encendida mientras extrae", state.keepScreenOn, vm::setKeepScreenOn)
         Surface(
@@ -157,7 +169,7 @@ private fun SettingsPanel(state: UiState, vm: ArkiveViewModel) {
                         android.net.Uri.parse("package:${ctx.packageName}")))
                 }
             },
-            color = Color.Transparent, contentColor = c.accent, shape = RoundedCornerShape(10.dp),
+            color = Color.Transparent, contentColor = c.accentText, shape = RoundedCornerShape(10.dp),
         ) { Text("Abrir ajustes de Android de Arkive (apps predeterminadas, permisos)", Modifier.padding(vertical = 6.dp), fontSize = 14.sp) }
     }
 }

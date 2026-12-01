@@ -28,6 +28,9 @@ class Prefs(context: Context) {
     var backgroundIndex: Int
         get() = sp.getInt("background", 0)
         set(v) = sp.edit().putInt("background", v).apply()
+    var uiScaleIndex: Int
+        get() = sp.getInt("ui_scale", 2)
+        set(v) = sp.edit().putInt("ui_scale", v).apply()
     var showHidden: Boolean
         get() = sp.getBoolean("hidden", false)
         set(v) = sp.edit().putBoolean("hidden", v).apply()

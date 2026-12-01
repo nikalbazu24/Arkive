@@ -20,6 +20,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.arkive.files.ui.ArkiveApp
 import com.arkive.files.ui.ArkiveViewModel
 import com.arkive.files.ui.theme.ArkiveTheme
+import com.arkive.files.ui.theme.uiScaleFor
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -34,8 +39,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val state by vm.state.collectAsStateWithLifecycle()
-            ArkiveTheme(state.accentIndex, state.backgroundIndex) {
-                ArkiveApp(vm, state, ::requestStoragePermission)
+            val base = LocalDensity.current
+            val smallest = LocalConfiguration.current.smallestScreenWidthDp
+            val scale = uiScaleFor(state.uiScaleIndex, smallest)
+            CompositionLocalProvider(LocalDensity provides Density(base.density * scale, base.fontScale)) {
+                ArkiveTheme(state.accentIndex, state.backgroundIndex) {
+                    ArkiveApp(vm, state, ::requestStoragePermission)
+                }
             }
             val keepOn = state.keepScreenOn && state.extractionTask != null
             if (keepOn) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

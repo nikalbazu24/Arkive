@@ -112,11 +112,10 @@ private fun NavRail(state: UiState, vm: ArkiveViewModel, compact: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        ArkLogo(if (compact) 40.dp else 46.dp)
         Surface(
             onClick = vm::toggleDrawer, shape = RoundedCornerShape(14.dp),
             color = if (state.drawerOpen) c.accent.copy(alpha = 0.18f) else Color(0x1FFFFFFF),
-            contentColor = if (state.drawerOpen) c.accent else c.text, modifier = Modifier.size(52.dp),
+            contentColor = if (state.drawerOpen) c.accentText else c.text, modifier = Modifier.size(52.dp),
         ) {
             Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Menu, "Menú de consolas", Modifier.size(25.dp)) }
         }
@@ -133,7 +132,7 @@ private fun RailItem(icon: ImageVector, label: String, selected: Boolean, compac
     Surface(
         onClick = onClick, shape = RoundedCornerShape(14.dp),
         color = if (selected) c.accent.copy(alpha = 0.18f) else Color.Transparent,
-        contentColor = if (selected) c.accent else Color(0xFFD2DAE6),
+        contentColor = if (selected) c.accentText else Color(0xFFD2DAE6),
         border = if (selected) androidx.compose.foundation.BorderStroke(1.dp, c.accent.copy(alpha = 0.45f)) else null,
         modifier = Modifier.width(if (compact) 80.dp else 104.dp).height(68.dp),
     ) {
@@ -173,7 +172,7 @@ private fun ConsoleDrawer(consoles: List<InstalledConsole>, width: Dp, onOpen: (
                         Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.width(48.dp).height(28.dp).clip(RoundedCornerShape(7.dp)).background(Color(con.platform.color)), contentAlignment = Alignment.Center) {
                                 Text(con.platform.short, fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                    color = if (luminance(Color(con.platform.color)) > 0.5f) Color(0xFF0E1013) else Color.White)
+                                    color = com.arkive.files.ui.theme.readableOn(Color(con.platform.color)))
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {

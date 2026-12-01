@@ -72,6 +72,7 @@ data class UiState(
     val drawerOpen: Boolean = false,
     val accentIndex: Int = 0,
     val backgroundIndex: Int = 0,
+    val uiScaleIndex: Int = 2,
     val showHidden: Boolean = false,
     val keepScreenOn: Boolean = true,
     val sortBy: SortBy = SortBy.NAME,
@@ -118,7 +119,7 @@ class ArkiveViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val _state = MutableStateFlow(
         UiState(
-            accentIndex = prefs.accentIndex, backgroundIndex = prefs.backgroundIndex, showHidden = prefs.showHidden,
+            accentIndex = prefs.accentIndex, backgroundIndex = prefs.backgroundIndex, uiScaleIndex = prefs.uiScaleIndex, showHidden = prefs.showHidden,
             keepScreenOn = prefs.keepScreenOn, sortBy = prefs.sortBy, ascending = prefs.ascending, viewMode = prefs.viewMode,
         )
     )
@@ -610,6 +611,7 @@ class ArkiveViewModel(app: Application) : AndroidViewModel(app) {
     // ---------------- Ajustes ----------------
 
     fun setAccent(i: Int) { prefs.accentIndex = i; _state.update { it.copy(accentIndex = i) } }
+    fun setUiScale(i: Int) { prefs.uiScaleIndex = i; _state.update { it.copy(uiScaleIndex = i) } }
     fun setBackground(i: Int) { prefs.backgroundIndex = i; _state.update { it.copy(backgroundIndex = i) } }
     fun setShowHidden(v: Boolean) { prefs.showHidden = v; _state.update { it.copy(showHidden = v) }; reloadCurrent() }
     fun setKeepScreenOn(v: Boolean) { prefs.keepScreenOn = v; _state.update { it.copy(keepScreenOn = v) } }
