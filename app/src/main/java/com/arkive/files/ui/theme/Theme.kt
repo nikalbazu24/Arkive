@@ -1,5 +1,6 @@
 package com.arkive.files.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -125,7 +126,10 @@ fun ArkiveTheme(accentIndex: Int, backgroundIndex: Int, content: @Composable () 
         surfaceVariant = c.panel, onSurfaceVariant = c.muted, outline = c.border,
     )
     CompositionLocalProvider(LocalArk provides c) {
-        MaterialTheme(colorScheme = scheme, typography = ArkTypography, content = content)
+        MaterialTheme(colorScheme = scheme, typography = ArkTypography) {
+            // Todo texto e ícono sin color propio sale en blanco (antes salía negro fuera de los botones).
+            CompositionLocalProvider(LocalContentColor provides c.text, content = content)
+        }
     }
 }
 
