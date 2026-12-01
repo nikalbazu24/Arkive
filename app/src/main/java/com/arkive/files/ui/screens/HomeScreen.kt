@@ -63,7 +63,7 @@ fun HomeScreen(state: UiState, vm: ArkiveViewModel) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             ArkLogo(56.dp)
-            Column(Modifier.weight(1f)) {
+            Column {
                 Text("Arkive", style = MaterialTheme.typography.headlineLarge, color = c.text)
                 Text("ARCHIVOS · COMPRIMIDOS · CONSOLAS", style = MaterialTheme.typography.labelSmall, color = c.muted)
             }
@@ -71,11 +71,11 @@ fun HomeScreen(state: UiState, vm: ArkiveViewModel) {
                 onClick = { vm.setTab(com.arkive.files.ui.Tab.FILES); vm.setSearchVisible(true) },
                 shape = RoundedCornerShape(14.dp), color = c.card, contentColor = c.muted,
                 border = androidx.compose.foundation.BorderStroke(1.dp, c.border),
-                modifier = Modifier.weight(0.8f, fill = false).widthIn(max = 320.dp).height(50.dp),
+                modifier = Modifier.padding(start = 16.dp).weight(1f).height(52.dp),
             ) {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Rounded.Search, null, Modifier.size(20.dp))
-                    Text("Buscar en Arkive", maxLines = 1)
+                    Text("Buscar archivos, juegos y carpetas", maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
