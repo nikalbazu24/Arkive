@@ -1,0 +1,10 @@
+-keep class net.sf.sevenzipjbinding.** { *; }
+-keep class net.lingala.zip4j.** { *; }
+-keep class org.tukaani.xz.** { *; }
+-keep class org.apache.commons.compress.archivers.sevenz.** { *; }
+-dontwarn org.apache.commons.compress.**
+-dontwarn org.tukaani.xz.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.dec.**
+-dontwarn org.objectweb.asm.**
+-dontwarn java.lang.invoke.**
